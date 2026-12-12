@@ -1,0 +1,27 @@
+# secrets
+.env*
+!.env.example
+
+# python
+__pycache__/
+*.pyc
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+build/
+dist/
+
+# retrieved study data (re-fetch with ct-fetch or ct-agent)
+data/
+
+# tooling
+node_modules/
+.next/
+.vercel/
+_private/
+.playwright-mcp/
+.claude/
+.firecrawl/
+.DS_Store

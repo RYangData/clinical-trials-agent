@@ -1,0 +1,47 @@
+{
+  "_comment": "Hand-written fictional records in the ClinicalTrials.gov v2 study shape. Not real trials.",
+  "studies": [
+    {
+      "protocolSection": {
+        "identificationModule": {"nctId": "NCT90000001", "briefTitle": "Meal Timing in Adults With Prediabetes (fictional)"},
+        "statusModule": {"overallStatus": "RECRUITING"},
+        "designModule": {"phases": ["NA"]},
+        "conditionsModule": {"conditions": ["Prediabetes", "Type 2 Diabetes"]},
+        "armsInterventionsModule": {
+          "armGroups": [
+            {"label": "Early Eating Window", "type": "EXPERIMENTAL"},
+            {"label": "Late Eating Window", "type": "EXPERIMENTAL"}
+          ]
+        }
+      }
+    },
+    {
+      "protocolSection": {
+        "identificationModule": {"nctId": "NCT90000002", "briefTitle": "Drug X Versus Placebo for Weight Loss (fictional)"},
+        "statusModule": {"overallStatus": "RECRUITING"},
+        "designModule": {"phases": ["PHASE3"]},
+        "conditionsModule": {"conditions": ["Obesity"]},
+        "armsInterventionsModule": {
+          "armGroups": [
+            {"label": "Drug X", "type": "EXPERIMENTAL"},
+            {"label": "Placebo", "type": "PLACEBO_COMPARATOR"}
+          ]
+        }
+      }
+    },
+    {
+      "protocolSection": {
+        "identificationModule": {"nctId": "NCT90000003", "briefTitle": "Exercise Programme After Heart Surgery (fictional)"},
+        "statusModule": {"overallStatus": "RECRUITING"},
+        "designModule": {"phases": ["NA"]},
+        "conditionsModule": {"conditions": ["Coronary Artery Disease"]},
+        "armsInterventionsModule": {
+          "armGroups": [
+            {"label": "Supervised Exercise", "type": "EXPERIMENTAL"},
+            {"label": "Usual Care", "type": "NO_INTERVENTION"}
+          ]
+        }
+      }
+    }
+  ]
+}

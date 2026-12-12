@@ -1,0 +1,9 @@
+# Example questions. Each line is one run: ct-agent "<question>"
+# Follow-ups can reuse the retrieved set: ct-agent --run-dir data/retrieved/run_<ts> "<follow-up>"
+Which phase 3 trials for type 2 diabetes are recruiting in the United Kingdom?
+Are there recruiting trials of psilocybin for depression, and which of them use a placebo arm?
+List completed phase 2 trials for amyotrophic lateral sclerosis that started after 2020.
+Which cystic fibrosis trials are sponsored by a university rather than a company?
+What are the primary outcomes of recruiting long COVID trials in the United States?
+Do any recruiting pediatric asthma trials include children under 6?
+Which melanoma immunotherapy trials list overall survival as a primary outcome?

@@ -1,0 +1,35 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "clinical-trials-agent"
+version = "0.1.0"
+description = "Two-agent question answering over the public ClinicalTrials.gov v2 API."
+requires-python = ">=3.10"
+license = { text = "MIT" }
+dependencies = [
+    "anthropic>=2.20",
+    "requests>=2.31",
+]
+
+[project.optional-dependencies]
+bedrock = [
+    "boto3>=1.34",
+]
+dev = [
+    "boto3>=1.34",
+    "pytest>=8",
+    "pytest-mock>=3.12",
+]
+
+[project.scripts]
+ct-agent = "ct_agent.main:cli"
+ct-fetch = "ct_agent.fetch:cli"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
