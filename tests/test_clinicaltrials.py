@@ -1,6 +1,5 @@
 from unittest.mock import MagicMock, patch
 
-import pytest
 import requests
 
 from ct_agent.clinicaltrials import CTGClient, _clean_params, _flatten

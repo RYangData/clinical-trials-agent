@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -7,7 +7,7 @@ name = "clinical-trials-agent"
 version = "0.1.0"
 description = "Two-agent question answering over the public ClinicalTrials.gov v2 API."
 requires-python = ">=3.10"
-license = { text = "MIT" }
+license = "MIT"
 dependencies = [
     "anthropic>=2.20",
     "requests>=2.31",
@@ -21,6 +21,7 @@ dev = [
     "boto3>=1.34",
     "pytest>=8",
     "pytest-mock>=3.12",
+    "ruff>=0.6",
 ]
 
 [project.scripts]
@@ -33,3 +34,11 @@ where = ["src"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["src"]
+
+[tool.ruff]
+target-version = "py310"
+line-length = 120
+
+[tool.ruff.lint]
+# Correctness rules only (pyflakes plus the error-level pycodestyle checks).
+select = ["E4", "E7", "E9", "F"]
