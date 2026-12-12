@@ -4,16 +4,6 @@
 
 Ask a question in plain English about clinical trials ("which phase 3 trials for type 2 diabetes are recruiting in the UK?") and get an answer that cites NCT IDs. Two small LLM agents work over the public [ClinicalTrials.gov v2 API](https://clinicaltrials.gov/data-api/api): a **searcher** turns the question into one structured API query and saves every matching study to disk, and an **analyst** answers from those saved records only, using a dot-path filter language over the raw study JSON. The point is to keep retrieval and reasoning apart, so the model that answers can only see what was retrieved, and every step leaves a file you can inspect.
 
-```mermaid
-flowchart LR
-    Q[question] --> S[searcher agent]
-    S -- search_clinical_trials --> API[(ClinicalTrials.gov v2 API)]
-    API --> D["data/retrieved/run_ts/<br/>manifest.json + NCT*.json"]
-    Q --> A[analyst agent]
-    D -- filter_studies / get_study --> A
-    A --> R["answer citing NCT IDs<br/>+ trace.jsonl"]
-```
-
 ## Quickstart
 
 Python 3.10+. No API key is needed for the tests or for the retrieval and filter steps.
@@ -63,6 +53,73 @@ More questions are in [`examples/questions.txt`](examples/questions.txt).
 | Anthropic API (default) | `ANTHROPIC_API_KEY` | Model `claude-sonnet-5-5`; override with `ANTHROPIC_MODEL`. |
 | Amazon Bedrock | `LLM_PROVIDER=bedrock` plus the standard AWS credential chain (`AWS_PROFILE` / `AWS_REGION`) | Converse API. Model from `BEDROCK_MODEL_ID` (default: a Claude Sonnet 4.5 inference profile). Needs `pip install -e '.[bedrock]'`. |
 
+## Architecture
+
+```mermaid
+flowchart LR
+    U["question"]:::human --> CLI["ct-agent<br/>main.py"]:::code
+    FETCH["ct-fetch<br/>fetch.py, no model"]:::code
+    CLI --> S["searcher agent<br/>agents/searcher.py"]:::agent
+    CLI --> A["analyst agent<br/>agents/analyst.py"]:::agent
+    S -- "search_clinical_trials" --> H["make_search_handler<br/>tools/handlers.py"]:::code
+    FETCH --> H
+    H --> C["CTGClient<br/>clinicaltrials.py"]:::code
+    C <-- "GET /studies, paged" --> API[("ClinicalTrials.gov v2 API")]:::store
+    H -- "store.save_study" --> RD[("data/retrieved/run_ts/<br/>manifest.json + NCT*.json")]:::store
+    RD -- "filter_studies via filters.py<br/>get_study" --> A
+    S & A --> L{"llm.run_tool_loop<br/>LLM_PROVIDER"}:::code
+    L -- "anthropic (default)" --> AN["Anthropic Messages API<br/>anthropic_api.py"]:::agent
+    L -- "bedrock" --> BR["Bedrock Converse API<br/>bedrock.py"]:::agent
+    L --> T[("run_ts/trace.jsonl")]:::store
+    A --> R["answer citing NCT IDs"]:::human
+    classDef code fill:#e6f4f1,stroke:#0f766e,color:#15171c;
+    classDef agent fill:#fdf1e3,stroke:#b45309,color:#15171c;
+    classDef store fill:#eef1f5,stroke:#475569,color:#15171c;
+    classDef human fill:#e8eefc,stroke:#1d4ed8,color:#15171c;
+```
+
+The two agents never share a context: the only thing passed from search to analysis is the run directory on disk, which `ct-fetch` can also fill without any model. Both agents go through the same `llm.run_tool_loop`, so switching `LLM_PROVIDER` changes the backend and nothing else, and every model response lands in the run's `trace.jsonl`.
+
+## Agent workflow
+
+```mermaid
+flowchart TD
+    Q["ct-agent question"]:::human --> D1{"--run-dir given?"}:::code
+    D1 -- yes --> D2{"manifest.json<br/>in that dir?"}:::code
+    D2 -- no --> X["exit 2"]:::code
+    subgraph S1["stage 1: searcher.run"]
+    NR["store.new_run<br/>empty manifest"]:::code --> ST["searcher model turn<br/>max_iters=6"]:::agent
+    ST --> SR{"stop reason?"}:::code
+    SR -- "tool_use" --> SC["search_clinical_trials<br/>CTGClient.search"]:::code
+    SC --> RT{"HTTP or<br/>network error?"}:::code
+    RT -- "yes, under 3 tries:<br/>back off 0.5 / 1 / 2 s" --> SC
+    RT -- "3 tries failed" --> SE["error result<br/>back to model"]:::code
+    RT -- "no" --> SV[("save NCT*.json,<br/>merge api_params")]:::store
+    SV --> ST
+    SE --> ST
+    end
+    subgraph S2["stage 2: analyst.run"]
+    AT["analyst model turn<br/>max_iters=12"]:::agent --> AR{"stop reason?"}:::code
+    AR -- "tool_use" --> TL{"which tool?"}:::code
+    TL -- "filter_studies" --> FS["filter all saved studies<br/>return up to 50 IDs"]:::code
+    TL -- "get_study" --> GP["one study, full or projected;<br/>error if NCT ID not in run"]:::code
+    TL -- "unknown tool or raises" --> TE["is_error result"]:::code
+    FS & GP & TE --> AT
+    AR -- "pause_turn" --> AT
+    end
+    D1 -- no --> NR
+    D2 -- yes --> AT
+    SR -- "end_turn or 6 turns" --> AT
+    AR -- "refusal" --> RF["decline text"]:::human
+    AR -- "end_turn or 12 turns" --> OUT["answer citing NCT IDs"]:::human
+    classDef code fill:#e6f4f1,stroke:#0f766e,color:#15171c;
+    classDef agent fill:#fdf1e3,stroke:#b45309,color:#15171c;
+    classDef store fill:#eef1f5,stroke:#475569,color:#15171c;
+    classDef human fill:#e8eefc,stroke:#1d4ed8,color:#15171c;
+```
+
+Each loop stops on the model's own stop reason or on a hard turn cap (6 for the searcher, 12 for the analyst); the "at most three searches" rule is in the searcher's prompt, not enforced in code. Failed CT.gov requests are retried in code, and tool failures go back to the model as error results instead of ending the run. "Say so when the records don't support an answer" is a prompt instruction; the only refusal path in code is the Anthropic `refusal` stop reason, which returns the model's decline text.
+
 ## How it works
 
 **Two agents with separate jobs** (`src/ct_agent/agents/`)
@@ -72,7 +129,7 @@ More questions are in [`examples/questions.txt`](examples/questions.txt).
 
 | Tool | Agent | What it does |
 |---|---|---|
-| `search_clinical_trials` | searcher | Maps structured args to CT.gov query params, follows `nextPageToken` pagination, retries on 429 and 5xx, saves each study as `NCT*.json`. Returns a compact preview, not full records. |
+| `search_clinical_trials` | searcher | Maps structured args to CT.gov query params, follows `nextPageToken` pagination, makes up to three attempts with backoff on any HTTP or network error, saves each study as `NCT*.json`. Returns a compact preview, not full records. |
 | `filter_studies` | analyst | Runs one dot-path filter over all saved studies; returns matching NCT IDs and titles. |
 | `get_study` | analyst | Loads one study, optionally projected to a list of dot-paths to keep the context small. |
 
@@ -105,7 +162,7 @@ Verified: the test suite, lint, and `ct-fetch` plus `filter_studies` against the
 
 ## Limits and next steps
 
-- Retrieval is capped at 200 studies per search, and the analyst only sees what the searcher found.
+- The tool schema caps one model search at 200 studies (`ct-fetch --max-results` is not capped), and the analyst only sees what the searcher found.
 - The filter language has no boolean composition; the analyst narrows step by step with repeated calls.
 - `filter_studies` reloads every study from disk on each call: fine for hundreds of studies, not tens of thousands.
 - Next: a small labelled question set with expected NCT IDs, to measure citation precision and recall.
