@@ -30,7 +30,7 @@ Retrieval and filtering without a model, against the live public API:
 ```bash
 ct-fetch --condition "type 2 diabetes" --location "United Kingdom" \
          --status RECRUITING --advanced 'AREA[Phase]"PHASE3"' --max-results 50
-# saved 17 studies -> data/retrieved/run_2026-12-12T11-41-24
+# saved 17 studies -> .../data/retrieved/run_2026-12-12T11-41-24
 
 python - data/retrieved/run_* <<'EOF'
 import sys
